@@ -12,6 +12,13 @@ const nextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react', 'framer-motion'],
   },
+  async headers() {
+    // Every reference to these files carries ?v=<content hash>, so browsers can keep them.
+    return ['/site/3d/:path*', '/site/app/:path*'].map((source) => ({
+      source,
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+    }));
+  },
   async rewrites() {
     return {
       // Run BEFORE the filesystem/app-router check, so these take precedence over
@@ -28,10 +35,15 @@ const nextConfig = {
         { source: '/growth', destination: '/site/growth.html' },
         { source: '/about', destination: '/site/about.html' },
         { source: '/nfc', destination: '/site/nfc.html' },
+        { source: '/contact', destination: '/site/contact.html' },
+        { source: '/how-it-works', destination: '/site/how-it-works.html' },
+        // Static design plus the three newest posts from Sanity.
+        { source: '/growth/audit', destination: '/ref/growth-audit' },
         // Blog: reference-styled pages rendered from live Sanity data by route
         // handlers (src/app/ref/blog). The old Next blog pages stay in the repo.
         { source: '/blog', destination: '/ref/blog' },
         { source: '/blog/:slug', destination: '/ref/blog/:slug' },
+        { source: '/author/:slug', destination: '/ref/author/:slug' },
       ],
       afterFiles: [
         // Serves the static public/privacy-policy.html file at a clean, extension-less

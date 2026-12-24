@@ -1,0 +1,15 @@
+/* Still pictures of the 3D scenes, for browsers without WebGL or JavaScript. */
+#gl{display:none}
+.scene[data-k]{background:#171113 no-repeat 60% 50%/cover}
+.scene[data-k="2"],.scene[data-k="3"]{background-color:#e9e6e4}
+.scene[data-k="0"]{background-image:url(/site/3d/still-0.webp)}
+.scene[data-k="1"]{background-image:url(/site/3d/still-1.webp)}
+.scene[data-k="2"]{background-image:url(/site/3d/still-2.webp)}
+.scene[data-k="3"]{background-image:url(/site/3d/still-3.webp)}
+.scene[data-k="4"]{background-image:url(/site/3d/still-4.webp)}
+.scene[data-k="5"]{background-image:url(/site/3d/still-5.webp)}
+@media (max-width:900px),(max-aspect-ratio:1/1){
+.scene[data-k]{background-size:auto 45.5svh;background-position:72% 0}
+.scene.first[data-k]{background-size:auto calc(45.5svh - 72px);background-position-y:64px}
+.scene[data-k="2"]{background-position-x:20%}
+}

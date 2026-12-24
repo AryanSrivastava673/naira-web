@@ -12,7 +12,10 @@ The marketing site was redesigned from a reference design. Pages now come from t
 
 | Route | Served by | Source |
 |---|---|---|
-| `/`, `/tap`, `/billing`, `/growth`, `/about`, `/nfc` | Static HTML files via rewrites | `public/site/*.html` (images in `public/site/img/`) |
+| `/`, `/tap`, `/billing`, `/growth`, `/about`, `/nfc`, `/contact`, `/how-it-works` | Static HTML files via rewrites | `public/site/*.html` (images in `public/site/img/`) |
+| `/growth/audit`, `/author/<slug>` | Route handlers, rendered from live Sanity data | `src/app/ref/growth-audit/`, `src/app/ref/author/`, `src/lib/ref/` |
+| Shared styles and scripts | Static files | `public/site/app/` |
+| 3D scenes | Pre-rendered pictures + geometry | `public/site/3d/` |
 | `/quick-solutions` | Static HTML via rewrite | `public/quick-solutions.html` (+ `public/quick-solutions/`) |
 | `/qr-studio` (new) | Static HTML via rewrite | `public/qr-studio/` (page, images, scan-engine `.wasm`) |
 | `/privacy-policy` | Static HTML via rewrite | `public/privacy-policy.html` |
@@ -54,7 +57,7 @@ Set these in Vercel (Production and Preview). Names come from the code; the valu
 | `INDEXNOW_API_KEY` | `/api/indexnow` (search engine pings) | Endpoint not functional |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | PostHog analytics on the Next-rendered pages | Analytics disabled |
 
-Analytics note: the static pages load Google Tag Manager container `GTM-MXN7T65Q` (same container as before). PostHog only runs on pages rendered by Next (not on the static redesigned pages).
+Analytics note: the static pages load Google Tag Manager container `GTM-MXN7T65Q` (same container as before). PostHog runs on `/contact`, `/how-it-works`, `/growth/audit` and `/author/*` (the pages that had it before), through `/ref/analytics`, a small script built from the PostHog env vars. It is empty if the key is missing. Changing the key needs a redeploy.
 
 ---
 
@@ -66,7 +69,7 @@ Analytics note: the static pages load Google Tag Manager container `GTM-MXN7T65Q
 next build && node scripts/check-ssr.mjs
 ```
 
-`scripts/check-ssr.mjs` is a deploy gate: it inspects the prerendered Next pages and **fails the build** if any renders as an empty client shell (a previous SEO regression). It currently passes (27 routes). It does not test the static pages or the blog route handlers; use the checklist below for those.
+`scripts/check-ssr.mjs` is a deploy gate: it inspects the prerendered Next pages and **fails the build** if any renders as an empty client shell (a previous SEO regression). It currently passes (28 routes). It does not test the static pages or the blog route handlers; use the checklist below for those.
 
 Deploy options:
 
@@ -90,7 +93,7 @@ Do not run `npm run build` while `npm run dev` is running: they share `.next` an
 Replace `$H` with the preview/production host.
 
 ```bash
-for u in / /tap /billing /growth /about /nfc /blog /quick-solutions /qr-studio /privacy-policy /sitemap.xml /robots.txt; do
+for u in / /tap /billing /growth /growth/audit /about /nfc /contact /how-it-works /blog /quick-solutions /qr-studio /privacy-policy /sitemap.xml /robots.txt; do
   printf "%-20s %s\n" $u "$(curl -s -o /dev/null -w '%{http_code}' https://$H$u)"
 done
 ```
@@ -100,6 +103,8 @@ All should return `200`. Then check by eye:
 - [ ] Home, Tap, Billing, Growth, About, NFC: load, header menu works on mobile, no horizontal scroll.
 - [ ] `/blog`: all posts listed (currently 18); topic tabs filter; images load.
 - [ ] Open 2-3 posts: title, hero image, table of contents, FAQ, "Read next". Toggle dark mode.
+- [ ] `/contact`: send a test message and confirm it reaches Sanity and the inbox. `/growth/audit`: finish the quiz with a website URL and send the form.
+- [ ] Home on a real phone: the 3D scenes load and scroll smoothly.
 - [ ] Like a post and add a comment (confirms `SANITY_WRITE_TOKEN`). Remove the test comment in Sanity afterwards.
 - [ ] Quick Solutions: product images and the video load; the "Free QR Studio" promo appears above the dark band.
 - [ ] `/qr-studio`: the sample QR shows "Strong scan"; downloading asks for an email once, then downloads.
@@ -113,7 +118,10 @@ All should return `200`. Then check by eye:
 - **Blog freshness:** blog pages revalidate every 60 seconds (`export const revalidate = 60`). A new Sanity post appears within about a minute, with no redeploy.
 - **Blog categories:** the topic tabs (Menus & Tap / Billing / Google Growth) come from each post's Sanity `categories`. Posts with empty categories use a built-in slug map, and unknown new ones fall back to keywords in the title. A post with no recognisable category lands under Menus & Tap.
 - **`/ref/*` routes:** the blog handlers physically live at `/ref/blog...` and are exposed at `/blog...` by rewrites. `/ref/` is blocked in `robots.txt` and every page has a canonical to the real URL.
-- **Redesigned pages are static files.** Editing copy means editing the HTML in `public/site/`. The Navbar/Footer React components do not apply to them.
+- **Redesigned pages are static files.** Editing copy means editing the HTML in `public/site/`. The Navbar/Footer React components do not apply to them. The header and footer are repeated in each HTML file and in the templates in `src/lib/ref/templates.ts`.
+- **3D scenes:** the pictures in `public/site/3d/` were rendered in Blender and are played by `public/site/app/scene.js` (WebGL2, no library). The phone menu, bill, kitchen screen and engraved names are drawn live on top. Each scene loads only as the visitor gets near it. Browsers without WebGL2 or JavaScript get still pictures (`public/site/app/nogl.css`).
+- **Caching:** files in `public/site/app/` and `public/site/3d/` are cached for a year. **After editing one, change its `?v=` value wherever it is referenced** (the HTML files, `templates.ts`, and for the 3D pictures `V3` at the top of `scene.js`), or returning visitors keep the old copy.
+- **Forms:** contact and demo forms (`forms.js`) post to `/api/demo-request`; the growth audit (`audit.js`) posts to `/api/audit` and `/api/growth-lead`. The audit scoring is a copy of `src/lib/auditScore.ts`: change both together. If saving a growth lead fails, the visitor now sees an error; before, it always said thank you.
 
 ---
 
