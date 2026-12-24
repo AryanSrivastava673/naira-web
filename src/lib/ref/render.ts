@@ -1,14 +1,14 @@
 /**
- * Renders the blog in the redesigned (reference) look from live Sanity data.
+ * Renders the blog, author pages and the growth audit page from live Sanity data.
  *
- * The visual design lives in templates.ts (generated from the reference artifact);
+ * The visual design lives in templates.ts (generated from the approved redesign);
  * this file only fills the data regions, so new posts published in Sanity show up
  * automatically (routes revalidate every 60s). SEO output (title, canonical, Open
  * Graph, Article + FAQ JSON-LD) matches what the previous Next pages emitted.
  */
-import { getPostBySlug, getPosts, urlFor } from '@/lib/sanity'
+import { getAuthorBySlug, getAuthorPosts, getPostBySlug, getPosts, urlFor } from '@/lib/sanity'
 import type { Post } from '@/lib/types'
-import { LISTING_TEMPLATE, POST_TEMPLATE } from './templates'
+import { AUDIT_TEMPLATE, AUTHOR_TEMPLATE, LISTING_TEMPLATE, POST_TEMPLATE } from './templates'
 
 const SITE = 'https://nairamenus.in'
 
@@ -372,4 +372,57 @@ export async function renderPost(slug: string): Promise<Response> {
       URL: esc(url),
     }),
   )
+}
+
+// ---------- author ----------
+export async function renderAuthor(slug: string): Promise<Response> {
+  const author = await getAuthorBySlug(slug)
+  if (!author) {
+    return html(
+      `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Author Not Found — Naira Menus</title>` +
+        `<body style="font-family:system-ui;text-align:center;padding:96px 20px"><h1>Author not found</h1><p><a href="/blog">← Back to Blog</a></p></body>`,
+      404,
+    )
+  }
+  const posts = await getAuthorPosts(author._id)
+  const url = `${SITE}/author/${author.slug.current}`
+  const title = `${author.name} — Naira Menus`
+  const desc = author.bio ?? `Read posts by ${author.name} on the Naira Menus blog.`
+  const photo = author.photo?.asset ? urlFor(author.photo).width(400).height(400).url() : null
+  const links: [string, string | undefined][] = [
+    ['Twitter / X', author.twitter],
+    ['LinkedIn', author.linkedin],
+    ['Website', author.website],
+  ]
+
+  return html(
+    fill(AUTHOR_TEMPLATE, {
+      TITLE: esc(title),
+      DESC: esc(desc),
+      HEAD_EXTRA:
+        `<link rel="canonical" href="${esc(url)}">` +
+        `<meta property="og:type" content="profile"><meta property="og:title" content="${esc(title)}">` +
+        `<meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">` +
+        (photo ? `<meta property="og:image" content="${esc(photo)}"><meta property="og:image:width" content="400"><meta property="og:image:height" content="400">` : '') +
+        `<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${esc(title)}">` +
+        `<meta name="twitter:description" content="${esc(desc)}">` +
+        (photo ? `<meta name="twitter:image" content="${esc(photo)}">` : ''),
+      PHOTO: photo ? `<img src="${esc(photo)}" alt="${esc(author.name)}" width="400" height="400">` : '',
+      NAME: esc(author.name),
+      INFO: [author.role, author.bio].filter(Boolean).map((t) => `<p>${esc(t)}</p>`).join(''),
+      SOCIAL: links
+        .filter(([, href]) => href)
+        .map(([label, href]) => `<a href="${esc(safeHref(href))}" target="_blank" rel="noopener">${label}</a>`)
+        .join(''),
+      POSTS_TITLE: esc(posts.length ? `Posts by ${author.name}` : `No posts yet by ${author.name}`),
+      CARDS: posts.map((p) => card(p, '')).join(''),
+    }),
+  )
+}
+
+// ---------- growth audit ----------
+export async function renderGrowthAudit(): Promise<Response> {
+  // The audit itself must stay up even if the blog can't be read.
+  const posts = await getPosts().catch(() => [] as Post[])
+  return html(fill(AUDIT_TEMPLATE, { CARDS: posts.slice(0, 3).map((p) => card(p, '')).join('') }))
 }
